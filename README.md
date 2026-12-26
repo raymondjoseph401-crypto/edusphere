@@ -103,17 +103,17 @@ This build adds the first multi-tenant infrastructure layer on top of Phase 4:
 8. Add each custom hostname through the Chief Administrator API. The DNS ownership verification and TLS certificate issuance must be completed by the hosting/DNS layer before marking its `SchoolDomain.verifiedAt` timestamp; pending custom domains intentionally do not resolve to a tenant.
 9. Configure HTTPS and secure cookies for all domains. In production, serve the platform control app only on the configured control hostname.
 
-### Netlify + Render + Neon deployment setup
+### Netlify + Render + Supabase deployment setup
 
 The repository includes a Netlify build configuration (`netlify.toml`) and a Render Blueprint (`render.yaml`). Netlify serves the Vite client and proxies `/api/*` to `https://edusphere-api.onrender.com`; Render runs the Express API and applies Prisma migrations during its build. The Render service name must remain `edusphere-api` unless the Netlify proxy target is updated to match.
 
-1. Create an empty Neon PostgreSQL project. Set `DATABASE_URL` to its pooled connection string and `DIRECT_URL` to its direct connection string.
+1. Create a new, empty Supabase project. In Supabase **Connect**, use the transaction pooler connection string (port `6543`, with `?pgbouncer=true`) for `DATABASE_URL`, and the session pooler connection string (port `5432`) for `DIRECT_URL`. The Prisma schema uses `DATABASE_URL` for application queries and `DIRECT_URL` for migrations.
 2. In Netlify, import this GitHub repository. The build settings are read from `netlify.toml`; deploy once and note the assigned `*.netlify.app` hostname.
-3. In Render, create a Blueprint from this repository and set the required environment values before the first build: Neon `DATABASE_URL` and `DIRECT_URL`, `CLIENT_URL` to the Netlify URL (including `https://`), `EDUSPHERE_CONTROL_HOST` to the Netlify hostname, `EDUSPHERE_ROOT_DOMAIN` to a domain you own, and a long random `CHIEF_ADMIN_BOOTSTRAP_TOKEN`.
+3. In Render, create a Blueprint from this repository and set the required environment values before the first build: Supabase `DATABASE_URL` and `DIRECT_URL`, `CLIENT_URL` to the Netlify URL (including `https://`), `EDUSPHERE_CONTROL_HOST` to the Netlify hostname, `EDUSPHERE_ROOT_DOMAIN` to a domain you own, and a long random `CHIEF_ADMIN_BOOTSTRAP_TOKEN`.
 4. After Render deploys, verify `https://edusphere-api.onrender.com/api/health` returns `{"status":"ok","service":"edusphere-api"}`. The API trusts the Render proxy hop so tenant routing can use the original forwarded host.
 5. Bootstrap the Chief Administrator once through the Netlify site’s `/api/platform/bootstrap-chief` endpoint, then remove the bootstrap token from Render.
 
-Do not use the local demo credentials or seed data in production. Netlify and Render must both be configured before the application’s API-backed sign-in and school workflows work. A custom root domain and wildcard DNS are additionally required before school subdomains can be used; the Netlify hostname alone is suitable only for initial platform setup.
+Enter database connection strings only in Render's environment settings; do not commit them or send them in chat. Do not use the local demo credentials or seed data in production. Netlify and Render must both be configured before the application’s API-backed sign-in and school workflows work. A custom root domain and wildcard DNS are additionally required before school subdomains can be used; the Netlify hostname alone is suitable only for initial platform setup.
 
 ### Important migration boundary
 
