@@ -1,0 +1,189 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+enum Role {
+  CHIEF_ADMIN
+  SCHOOL_ADMIN
+  TEACHER
+  STUDENT
+  PARENT
+  ACCOUNTANT
+}
+model School {
+  id        String    @id @default(cuid())
+  name      String
+  slug      String    @unique
+  websiteConfig Json?
+  active    Boolean   @default(true)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  users     User[]
+  classes   Class[]
+  students  Student[]
+  subjects  Subject[]
+  exams     Exam[]
+  gradingScales GradingScale[]
+  domains   SchoolDomain[]
+}
+model User {
+  id           String    @id @default(cuid())
+  schoolId     String?
+  school       School?   @relation(fields: [schoolId], references: [id])
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+  studentId    String?   @unique
+  student      Student?  @relation(fields: [studentId], references: [id])
+  createdExams Exam[]    @relation("ExamCreator")
+  enteredScores StudentScore[]
+  platformControl PlatformControl?
+}
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  @@index([userId])
+}
+model Class {
+  id       String    @id @default(cuid())
+  schoolId String
+  school   School    @relation(fields: [schoolId], references: [id])
+  name     String
+  stream   String    @default("")
+  students Student[]
+  exams    Exam[]
+  @@unique([schoolId, name, stream])
+  @@unique([id, schoolId])
+}
+model Student {
+  id          String   @id @default(cuid())
+  schoolId    String
+  school      School   @relation(fields: [schoolId], references: [id])
+  admissionNo String
+  fullName    String
+  classId     String?
+  class       Class?   @relation(fields: [classId, schoolId], references: [id, schoolId])
+  archived    Boolean  @default(false)
+  studentCode String?
+  user        User?
+  scores      StudentScore[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  @@unique([schoolId, admissionNo])
+  @@unique([schoolId, studentCode])
+  @@index([schoolId, archived])
+  @@index([classId])
+}
+
+
+enum ExamStatus {
+  DRAFT
+  PUBLISHED
+}
+
+model Subject {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name      String
+  code      String
+  examSubjects ExamSubject[]
+  @@unique([schoolId, name])
+  @@unique([schoolId, code])
+}
+
+model GradingScale {
+  id        String   @id @default(cuid())
+  schoolId  String
+  school    School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  name      String
+  scheme    String
+  bands     Json
+  createdAt DateTime @default(now())
+  exams     Exam[]
+  @@unique([schoolId, name])
+}
+
+model Exam {
+  id             String   @id @default(cuid())
+  schoolId       String
+  school         School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  classId        String
+  class          Class    @relation(fields: [classId], references: [id])
+  title          String
+  academicYear   String
+  term           String
+  gradingScaleId String?
+  gradingScale   GradingScale? @relation(fields: [gradingScaleId], references: [id])
+  rankingEnabled Boolean  @default(false)
+  gradingScheme  String   @default("INTERNATIONAL")
+  status         ExamStatus @default(DRAFT)
+  createdById    String
+  createdBy      User     @relation("ExamCreator", fields: [createdById], references: [id])
+  subjects       ExamSubject[]
+  scores         StudentScore[]
+  createdAt      DateTime @default(now())
+  publishedAt    DateTime?
+  @@index([schoolId, classId, status])
+}
+
+model ExamSubject {
+  id          String   @id @default(cuid())
+  examId      String
+  exam        Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subjectId   String
+  subject     Subject  @relation(fields: [subjectId], references: [id])
+  maximumMark Float    @default(100)
+  weight      Float    @default(1)
+  scores      StudentScore[]
+  @@unique([examId, subjectId])
+}
+
+model StudentScore {
+  id            String   @id @default(cuid())
+  examId        String
+  exam          Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  examSubjectId String
+  examSubject   ExamSubject @relation(fields: [examSubjectId], references: [id], onDelete: Cascade)
+  studentId     String
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  marks         Float
+  teacherComment String?
+  enteredById   String
+  enteredBy     User     @relation(fields: [enteredById], references: [id])
+  updatedAt     DateTime @updatedAt
+  createdAt     DateTime @default(now())
+  @@unique([examSubjectId, studentId])
+  @@index([examId, studentId])
+}
+
+
+model SchoolDomain {
+  id          String   @id @default(cuid())
+  schoolId    String
+  school      School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  hostname    String   @unique
+  isPrimary   Boolean  @default(false)
+  verifiedAt  DateTime?
+  createdAt   DateTime @default(now())
+  @@index([schoolId])
+}
+
+// Singleton row: only the user referenced here is the platform Chief Administrator.
+model PlatformControl {
+  id             String   @id @default("platform")
+  chiefAdminId   String   @unique
+  chiefAdmin     User     @relation(fields: [chiefAdminId], references: [id])
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
