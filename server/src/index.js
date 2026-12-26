@@ -12,6 +12,7 @@ import { classifyHost, canAccess, originAllowed } from './tenant.js';
 
 const db = new PrismaClient();
 const app = express();
+app.set('trust proxy', 1);
 const hash = (t) => crypto.createHash('sha256').update(t).digest('hex');
 const cookie = { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production' };
 const publicUser = (u) => ({ name: u.name, role: u.role, school: u.school?.name, studentId: u.studentId || null, studentCode: u.student?.studentCode || null });

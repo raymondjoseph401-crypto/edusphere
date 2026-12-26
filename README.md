@@ -103,6 +103,18 @@ This build adds the first multi-tenant infrastructure layer on top of Phase 4:
 8. Add each custom hostname through the Chief Administrator API. The DNS ownership verification and TLS certificate issuance must be completed by the hosting/DNS layer before marking its `SchoolDomain.verifiedAt` timestamp; pending custom domains intentionally do not resolve to a tenant.
 9. Configure HTTPS and secure cookies for all domains. In production, serve the platform control app only on the configured control hostname.
 
+### Netlify + Render + Neon deployment setup
+
+The repository includes a Netlify build configuration (`netlify.toml`) and a Render Blueprint (`render.yaml`). Netlify serves the Vite client and proxies `/api/*` to `https://edusphere-api.onrender.com`; Render runs the Express API and applies Prisma migrations during its build. The Render service name must remain `edusphere-api` unless the Netlify proxy target is updated to match.
+
+1. Create an empty Neon PostgreSQL project. Set `DATABASE_URL` to its pooled connection string and `DIRECT_URL` to its direct connection string.
+2. In Netlify, import this GitHub repository. The build settings are read from `netlify.toml`; deploy once and note the assigned `*.netlify.app` hostname.
+3. In Render, create a Blueprint from this repository and set the required environment values before the first build: Neon `DATABASE_URL` and `DIRECT_URL`, `CLIENT_URL` to the Netlify URL (including `https://`), `EDUSPHERE_CONTROL_HOST` to the Netlify hostname, `EDUSPHERE_ROOT_DOMAIN` to a domain you own, and a long random `CHIEF_ADMIN_BOOTSTRAP_TOKEN`.
+4. After Render deploys, verify `https://edusphere-api.onrender.com/api/health` returns `{"status":"ok","service":"edusphere-api"}`. The API trusts the Render proxy hop so tenant routing can use the original forwarded host.
+5. Bootstrap the Chief Administrator once through the Netlify site’s `/api/platform/bootstrap-chief` endpoint, then remove the bootstrap token from Render.
+
+Do not use the local demo credentials or seed data in production. Netlify and Render must both be configured before the application’s API-backed sign-in and school workflows work. A custom root domain and wildcard DNS are additionally required before school subdomains can be used; the Netlify hostname alone is suitable only for initial platform setup.
+
 ### Important migration boundary
 
 This is an architecture foundation, not a finished production multi-tenant release. The current React build has a public school homepage shell and distinct student navigation, while the Chief Administrator user interface, domain ownership verification automation, custom-domain TLS automation, full school website editor, dedicated portal layouts, and end-to-end tenant-isolation tests remain to be completed. Do not expose it to real schools until those items are implemented and security-tested. Existing Phase 4 database records must be backed up before migration.

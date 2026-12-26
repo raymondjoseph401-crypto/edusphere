@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: edusphere-api
+    runtime: node
+    rootDir: server
+    buildCommand: npm ci && npx prisma generate && npx prisma migrate deploy
+    startCommand: node src/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: EDUSPHERE_ROOT_DOMAIN
+        sync: false
+      - key: EDUSPHERE_CONTROL_HOST
+        sync: false
+      - key: CHIEF_ADMIN_BOOTSTRAP_TOKEN
+        sync: false
