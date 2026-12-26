@@ -78,6 +78,14 @@ If this is an existing Phase 2 development database created without a committed 
 - Student account credentials are shown once at provisioning. Deliver them through a secure channel and require a password-change workflow before production deployment.
 - Run the acceptance tests against PostgreSQL before deployment. This package has not been verified against a live database in this environment.
 
+## Finance module requirements (planned; not implemented)
+
+- Schools must be able to configure fee schedules, and the system should automatically bill students according to the school's configured schedule.
+- Generate a receipt for each payment only after that payment has been successfully confirmed; do not treat a pending or failed payment as paid.
+- Students must be able to view and download their own fee statements from the student portal, alongside their published examination results.
+- All fee schedules, bills, payments, receipts, and statements must be scoped to the student's school and account.
+- Billing frequency, payment-provider integration, currencies, and statement/receipt file format still need product decisions before implementation. Finance workflows must not be presented as available until implemented and tested.
+
 ## Multi-tenant architecture migration (Phase 5 foundation)
 
 This build adds the first multi-tenant infrastructure layer on top of Phase 4:
