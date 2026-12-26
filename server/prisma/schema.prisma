@@ -187,3 +187,44 @@ model PlatformControl {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
+
+model FeeStructure {
+  id           String   @id @default(cuid())
+  schoolId     String
+  classId      String
+  title        String
+  term         String
+  academicYear String
+  amount       Int
+  billUntil    DateTime
+
+  @@index([schoolId, classId, billUntil])
+}
+
+model Invoice {
+  id        String   @id @default(cuid())
+  schoolId  String
+  feeId     String
+  studentId String
+  title     String
+  amount    Int
+  createdAt DateTime @default(now())
+
+  @@unique([feeId, studentId])
+  @@index([schoolId, studentId])
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  receiptNo Int      @unique @default(autoincrement())
+  schoolId  String
+  invoiceId String
+  amount    Int
+  method    String
+  reference String
+  paidAt    DateTime @default(now())
+
+  @@unique([schoolId, reference])
+  @@index([schoolId, paidAt])
+  @@index([invoiceId, schoolId])
+}

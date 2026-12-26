@@ -1,0 +1,36 @@
+import React, { useEffect, useMemo, useState } from 'react';
+const money = (n) => `KES ${Number(n || 0).toLocaleString('en-KE')}`;
+const Receipt = ({ id }) => <a href={`/api/receipts/${id}.pdf`}>PDF receipt ↗</a>;
+function Metric({ label, value, note }) { return <article className="stat-card"><div className="stat-context">FINANCE</div><div className="stat-value">{value}</div><div className="stat-label">{label}</div><div className="stat-note">{note}</div></article>; }
+export default function Fees({ api, isStudent }) {
+  const [data, setData] = useState(null), [classes, setClasses] = useState([]), [msg, setMsg] = useState(''), [busy, setBusy] = useState(false), [filter, setFilter] = useState('');
+  const load = async () => { const result = await api(isStudent ? '/student/fees' : '/fees'); setData(result); };
+  useEffect(() => { load().catch((e) => setMsg(e.message)); if (!isStudent) api('/fees/classes').then(setClasses).catch((e) => setMsg(e.message)); }, []);
+  const post = (path) => async (e) => {
+    e.preventDefault(); const form = e.target; setBusy(true); setMsg('');
+    try { const r = await api(path, { method: 'POST', body: JSON.stringify(Object.fromEntries(new FormData(form))) }); setMsg(r.receipt ? `Payment recorded. Receipt ${r.receipt}.` : 'Fee structure saved and eligible students billed.'); form.reset(); await load(); }
+    catch (err) { setMsg(err.message); } finally { setBusy(false); }
+  };
+  const input = (name, placeholder, type = 'text') => <input className="field" name={name} placeholder={placeholder} aria-label={placeholder} type={type} required />;
+  const invoices = useMemo(() => (data?.invoices || []).filter((i) => !filter || `${i.student} ${i.admissionNo} ${i.title}`.toLowerCase().includes(filter.toLowerCase())), [data, filter]);
+  if (!data) return <div className="page-content">{msg || 'Loading finance workspace…'}</div>;
+  const s = data.summary || { totalBilled: data.invoices.reduce((a, i) => a + i.amount, 0), totalCollected: data.payments.reduce((a, p) => a + p.amount, 0), totalOutstanding: data.invoices.reduce((a, i) => a + i.balance, 0), collectionRate: 0 };
+  return <div className="page-content">
+    <div className="page-heading"><div><div className="eyebrow">SCHOOL FINANCE</div><h1>{isStudent ? 'My fees' : 'Fees & payments'}</h1><p>{isStudent ? 'Review your invoices, payments and outstanding balance.' : 'Track collections, manage class billing and record payments.'}</p></div><div className="heading-actions">{isStudent ? <a className="primary-button" href="/api/student/fees/statement.pdf">Download statement</a> : <><a className="secondary-button" href="/api/fees/export.csv">Export ledger ↓</a><button className="icon-button" onClick={() => load().catch(e => setMsg(e.message))} title="Refresh">↻</button></>}</div></div>
+    {msg && <div className="notice" role="status">{msg}</div>}
+    <section className="stats-grid"><Metric label="Total billed" value={money(s.totalBilled)} note={`${s.invoiceCount ?? data.invoices.length} invoices`}/><Metric label="Collected" value={money(s.totalCollected)} note={`${s.paymentCount ?? data.payments.length} recorded payments`}/><Metric label="Outstanding" value={money(s.totalOutstanding)} note="Remaining invoice balances"/><Metric label="Collection rate" value={`${s.collectionRate || 0}%`} note="Collected against billed amount"/></section>
+    {!isStudent && <section className="dashboard-grid">
+      <form className="panel login-form" onSubmit={post('/fees')}><div className="eyebrow">BILLING SETUP</div><h2>Create fee structure</h2><p>Apply a fee to every active student in the selected class.</p>
+        <label>Class<select className="field" name="classId" required defaultValue=""><option value="" disabled>Select class</option>{classes.map((c) => <option key={c.id} value={c.id}>{c.name}{c.stream ? ` · ${c.stream}` : ''}</option>)}</select></label>
+        <label>Fee name{input('title', 'e.g. Tuition fee')}</label><div className="form-row"><label>Term{input('term', 'e.g. Term 1')}</label><label>Academic year{input('academicYear', 'e.g. 2027')}</label></div><label>Amount (KES){input('amount', 'Amount in KES', 'number')}</label><label>Billing deadline{input('billUntil', 'Date', 'date')}</label><button className="primary-button" disabled={busy || !classes.length}>{busy ? 'Saving…' : 'Create and bill class'}</button>
+      </form>
+      <form className="panel login-form" onSubmit={post('/fees/payments')}><div className="eyebrow">PAYMENT ENTRY</div><h2>Record a payment</h2><p>Post a cash, bank or M-Pesa payment against an invoice.</p>
+        <label>Outstanding invoice<select className="field" name="invoiceId" aria-label="Invoice" required defaultValue=""><option value="" disabled>Select student invoice</option>{data.invoices.filter((i) => i.balance > 0).map((i) => <option key={i.id} value={i.id}>{i.student} · {i.title} · {money(i.balance)} due</option>)}</select></label>
+        <label>Amount (KES){input('amount', 'Amount received', 'number')}</label><label>Payment method<select className="field" name="method"><option value="MPESA">M-Pesa</option><option value="BANK">Bank transfer</option><option value="CASH">Cash</option></select></label><label>Transaction / receipt reference{input('reference', 'e.g. QWE123ABC')}</label><button className="primary-button" disabled={busy || !data.invoices.some((i) => i.balance > 0)}>{busy ? 'Recording…' : 'Record payment'}</button>
+      </form>
+    </section>}
+    <section className="panel table-wrap"><div className="panel-heading"><div><h2>{isStudent ? 'My invoices' : 'Fee ledger'}</h2><p>Invoice-level balances after recorded payments.</p></div><input className="field" style={{maxWidth:260}} value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search student or invoice" aria-label="Search invoices"/></div><table><thead><tr>{!isStudent && <th>Admission no.</th>}<th>Student</th><th>Fee / invoice</th><th>Billed</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>{invoices.map((i) => <tr key={i.id}>{!isStudent && <td>{i.admissionNo}</td>}<td>{i.student}</td><td>{i.title}</td><td>{money(i.amount)}</td><td>{money(i.paid)}</td><td><strong>{money(i.balance)}</strong></td><td><span className={`status-pill ${i.balance <= 0 ? 'published' : 'draft'}`}>{i.balance <= 0 ? 'Paid' : i.paid > 0 ? 'Part-paid' : 'Unpaid'}</span></td></tr>)}</tbody></table>{!invoices.length && <p>No invoices match this view.</p>}</section>
+    <section className="panel table-wrap"><div className="panel-heading"><div><h2>Payment history</h2><p>Recorded transactions and downloadable receipts.</p></div></div><table><thead><tr><th>Receipt</th><th>Date</th><th>Method</th><th>Reference</th><th>Amount</th><th>Document</th></tr></thead><tbody>{data.payments.map((p) => <tr key={p.id}><td><strong>{p.receipt}</strong></td><td>{new Date(p.paidAt).toLocaleDateString()}</td><td>{p.method}</td><td>{p.reference}</td><td>{money(p.amount)}</td><td><Receipt id={p.id}/></td></tr>)}</tbody></table>{!data.payments.length && <p>No payments recorded yet.</p>}</section>
+    {!isStudent && <p className="panel-footnote">M-Pesa entries are currently recorded manually. Live Daraja STK Push and automated callback reconciliation are not enabled.</p>}
+  </div>;
+}

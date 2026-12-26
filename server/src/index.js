@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { z } from 'zod';
 import { PrismaClient } from '@prisma/client';
 import { classifyHost, canAccess, originAllowed } from './tenant.js';
+import { fees } from './fees.js';
 
 const db = new PrismaClient();
 const app = express();
@@ -262,6 +263,8 @@ app.patch('/api/students/:id', admin, wrap(async (req, res) => {
   if (!count) return res.status(404).json({ error: 'Student not found' });
   res.status(204).end();
 }));
+
+fees(app, { db, wrap, auth, allow });
 
 app.use((err, req, res, next) => {
   if (err.code === 'P2002') return res.status(409).json({ error: 'That record already exists' });

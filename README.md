@@ -78,13 +78,15 @@ If this is an existing Phase 2 development database created without a committed 
 - Student account credentials are shown once at provisioning. Deliver them through a secure channel and require a password-change workflow before production deployment.
 - Run the acceptance tests against PostgreSQL before deployment. This package has not been verified against a live database in this environment.
 
-## Finance module requirements (planned; not implemented)
+## Phase 5 finance module (initial implementation)
 
-- Schools must be able to configure fee schedules, and the system should automatically bill students according to the school's configured schedule.
-- Generate a receipt for each payment only after that payment has been successfully confirmed; do not treat a pending or failed payment as paid.
-- Students must be able to view and download their own fee statements from the student portal, alongside their published examination results.
-- All fee schedules, bills, payments, receipts, and statements must be scoped to the student's school and account.
-- Billing frequency, payment-provider integration, currencies, and statement/receipt file format still need product decisions before implementation. Finance workflows must not be presented as available until implemented and tested.
+- School administrators and accountants can set up class fee structures; invoices are generated for active students on creation and by an hourly server-side billing job until the billing deadline.
+- Authorized school finance users can record cash, bank, or M-Pesa payments against invoices. Overpayments are rejected, payment references are unique per school, and receipts are numbered when a payment record is successfully created.
+- Finance users can review the school ledger and download a CSV export. Receipts and student fee statements are downloadable as PDFs.
+- Students have a separate **My fees** portal view with their own invoices, payments, balances, downloadable statement, and receipts.
+- Finance queries are scoped by the authenticated school and, for student routes, the student's own account.
+
+**M-Pesa limitation:** this is manual M-Pesa payment recording only. Safaricom Daraja/STK Push, callback validation, idempotent callback processing, and automated reconciliation are not implemented. A receipt is created when an authorized finance user records a payment; it does not verify an M-Pesa transaction with Safaricom. Automated billing creates invoices, not automatic payment charges. Billing schedules, payment provider automation, and production acceptance testing remain follow-up work; see `PHASE_5_FINANCE_UPGRADE.md`.
 
 ## Multi-tenant architecture migration (Phase 5 foundation)
 
